@@ -11,7 +11,7 @@ on:
       max_comments:
         description: '최대 스캔 댓글 수'
         required: false
-        default: '40'
+        default: '60'
       model:
         description: '이번 실행만 쓸 AI 모델 (비워두면 코드 기본값 Sonnet). 예: claude-opus-5-5'
         required: false
@@ -66,7 +66,7 @@ jobs:
           if [ -n "${{ github.event.inputs.video_url }}" ]; then
             py_cmd="python modbot.py --max ${{ github.event.inputs.max_comments }} --video ${{ github.event.inputs.video_url }}"
           else
-            py_cmd="python modbot.py --max ${{ github.event.inputs.max_comments || '40' }}"
+            py_cmd="python modbot.py --max ${{ github.event.inputs.max_comments || '60' }}"
           fi
           echo "실행: $py_cmd"
           $py_cmd

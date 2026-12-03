@@ -90,7 +90,10 @@ def main():
                         help="--hide 가 반영되지 않으면 삭제(rejected, 작성자 차단 없음)로 공개에서 내린다")
     parser.add_argument("--owner-reply-only", action="store_true",
                         help="운영자 답글이 달린 최상위 댓글만 복구 (없으면 즉시 숨김으로 되돌림)")
+    parser.add_argument("--ids", default="",
+                        help="본문이 일치한 댓글 중 이 ID(쉼표로 구분)만 바꾼다. 같은 본문이 여러 곳에 있을 때 하나만 고르려고 쓴다")
     args = parser.parse_args()
+    only_ids = {i.strip() for i in args.ids.split(",") if i.strip()}
 
     patterns = [norm(p) for p in args.match.split("|") if p.strip()]
     if not patterns:
@@ -100,6 +103,7 @@ def main():
     channel_id = get_my_channel_id(youtube)
 
     candidates: dict[str, tuple[str, str, str]] = {}  # id -> (text, author, where)
+    video_of: dict[str, str] = {}  # 최상위 댓글 id -> 영상 ID
     # 최상위 댓글 id -> (답글 수, [(작성자, 본문)]) — 일치한 댓글에 어떤 답글이 달렸는지 보여 주려고 모은다
     thread_replies: dict[str, tuple[int, list[tuple[str, str]]]] = {}
     # likelySpam: YouTube 자체 스팸 필터가 "스팸일 수 있음"으로 빼 둔 댓글
@@ -114,11 +118,12 @@ def main():
                 sn.get("authorDisplayName", ""),
                 f"댓글/{status}",
             )
-            seen_replies: dict[str, tuple[str, str]] = {}
+            video_of[top["id"]] = t["snippet"].get("videoId", "") or sn.get("videoId", "")
+            seen_replies: dict[str, tuple[str, str, str]] = {}
             # 스레드에 딸려 온 대댓글 (숨겨진 대댓글은 여기로만 나옴)
             for r in t.get("replies", {}).get("comments", []):
                 rs = r.get("snippet", {})
-                seen_replies[r["id"]] = (rs.get("authorDisplayName", ""), rs.get("textOriginal", rs.get("textDisplay", "")))
+                seen_replies[r["id"]] = (rs.get("authorDisplayName", ""), rs.get("textOriginal", rs.get("textDisplay", "")), r["id"])
                 candidates.setdefault(r["id"], (
                     rs.get("textOriginal", rs.get("textDisplay", "")),
                     rs.get("authorDisplayName", ""),
@@ -127,7 +132,7 @@ def main():
             if t["snippet"].get("totalReplyCount", 0) > 0:
                 for r in get_replies(youtube, top["id"]):
                     rs = r.get("snippet", {})
-                    seen_replies[r["id"]] = (rs.get("authorDisplayName", ""), rs.get("textOriginal", rs.get("textDisplay", "")))
+                    seen_replies[r["id"]] = (rs.get("authorDisplayName", ""), rs.get("textOriginal", rs.get("textDisplay", "")), r["id"])
                     candidates[r["id"]] = (
                         rs.get("textOriginal", rs.get("textDisplay", "")),
                         rs.get("authorDisplayName", ""),
@@ -142,19 +147,28 @@ def main():
         if hits:
             matched.append((cid, text, author, where))
 
+    if only_ids:
+        before = len(matched)
+        matched = [m for m in matched if m[0] in only_ids]
+        log.info(f"--ids 로 고름: 본문 일치 {before}개 → {len(matched)}개")
+        missing = only_ids - {m[0] for m in matched}
+        if missing:
+            log.warning(f"본문이 일치하는 댓글 중에 없는 ID: {', '.join(sorted(missing))}")
+
     if not matched:
         log.warning("패턴과 일치하는 댓글이 없습니다")
         return
 
     log.info(f"일치 {len(matched)}개:")
     for cid, text, author, where in matched:
-        log.info(f"  [{where}] id={cid} @{author} | \"{text[:80]}\"")
+        video = f" 영상={video_of[cid]}" if video_of.get(cid) else ""
+        log.info(f"  [{where}] id={cid}{video} @{author} | \"{text[:80]}\"")
         if cid in thread_replies:
             count, replies = thread_replies[cid]
             if count or replies:
                 log.info(f"      답글 {count}개 (읽힌 것 {len(replies)}개)")
-            for r_author, r_text in replies:
-                log.info(f"      └ @{r_author} | \"{r_text[:80]}\"")
+            for r_author, r_text, r_id in replies:
+                log.info(f"      └ id={r_id} @{r_author} | \"{r_text[:80]}\"")
 
     if args.dry_run:
         log.info("dry-run 이므로 변경하지 않음")

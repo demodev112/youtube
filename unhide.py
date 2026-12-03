@@ -235,6 +235,21 @@ def main():
                 else:
                     log.error(f"{why} → 숨김으로 되돌리려 했지만 아직 공개 상태: id={cid} @{author} — 확인 필요")
                 continue
+        else:
+            # 공개 요청이 성공 응답을 줘도 검토 대기로 남는 경우가 있었다(2026-12-03, 운영자 본인 앱 안내 댓글).
+            # 공개로 보이는지 확인하고, 아니면 다시 요청한다.
+            visible = False
+            for wait in HIDE_VERIFY_WAITS:
+                time.sleep(wait)
+                if is_visible(youtube, cid):
+                    visible = True
+                    break
+                log.info(f"    아직 공개로 안 보임 ({wait}초 뒤) → 다시 공개 요청")
+                youtube.comments().setModerationStatus(id=cid, moderationStatus=status).execute()
+            if not visible:
+                log.error(f"{verb} 요청은 보냈지만 공개로 안 보임: id={cid} @{author} — 확인 필요")
+                continue
+            log.info(f"    공개로 보이는 것 확인: id={cid}")
         done.append(cid)
         log.info(f"{verb} 완료: id={cid} @{author}")
 

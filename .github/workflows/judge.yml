@@ -1,0 +1,40 @@
+name: 댓글 판단만 해 보기 (YouTube 변경 없음)
+
+on:
+  workflow_dispatch:
+    inputs:
+      texts:
+        description: '판단할 댓글 문장들, || 로 구분'
+        required: true
+      expect:
+        description: '문장마다 기대 결과 OK 또는 HIDE, || 로 구분 (비워두면 결과만 보여 줌)'
+        required: false
+        default: ''
+      title:
+        description: '영상 제목 (맥락용, 선택)'
+        required: false
+        default: ''
+
+jobs:
+  judge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 코드 가져오기
+        uses: actions/checkout@v4
+
+      - name: Python 설정
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: 패키지 설치
+        run: pip install -r requirements.txt
+
+      - name: 판단
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          TEXTS: ${{ github.event.inputs.texts }}
+          EXPECT: ${{ github.event.inputs.expect }}
+          TITLE: ${{ github.event.inputs.title }}
+        run: python judge.py --texts "$TEXTS" --expect "$EXPECT" --title "$TITLE"

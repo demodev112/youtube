@@ -229,6 +229,7 @@ NEVER_HIDE_IDS = {
     "UgyAGSMwK0Vrvdkmqhh4AaABAg",  # 캐나다 해외결제 문의 (운영자 요청으로 복구 · 해외결제 가능 답글)
     "Ugzl84NTeJeqw1NmW4x4AaABAg",  # @skystrong "만‘들’려면" (제목 맞춤법 알림, 운영자 요청으로 복구)
     "UgzWu8rQtEXpSfwAmn14AaABAg",  # @muenu3nw "실수랑 미신이랑 다른거아님?" (운영자 요청으로 복구)
+    "UgxDOOni6S_1WXcrQjN4AaABAg.AbzWKUdgiXOAbzdDbK2eSv",  # @YoonJJoong1 "1:12 같은 말 두번 반복" (앱 안내 댓글 답글, 운영자 요청으로 복구)
 }
 
 # 이 단어가 들어간 댓글은 AI 판단 없이 숨김만 한다 (차단 안 함, 차단 누적 횟수에도 넣지 않음).

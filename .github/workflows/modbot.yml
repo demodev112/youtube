@@ -27,6 +27,11 @@ on:
     - cron: '0 6 * * *'   # KST 15:00
     - cron: '0 12 * * *'  # KST 21:00
 
+# 한 번에 하나씩만 돈다 (집중 실행과 정기 실행이 겹치면 앞 실행이 끝난 뒤 실행 — 처리 기록 캐시가 꼬이지 않게)
+concurrency:
+  group: modbot
+  cancel-in-progress: false
+
 jobs:
   moderate:
     runs-on: ubuntu-latest

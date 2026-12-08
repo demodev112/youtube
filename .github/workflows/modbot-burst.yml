@@ -1,0 +1,121 @@
+name: 악플 봇 집중 실행 (정해진 기간 동안 자주)
+
+# 정해진 시각마다 modbot.yml 을 실행 요청한다. 평소 하루 3번 자동 실행은 그대로 둔다.
+# GitHub job 하나는 최대 6시간이라 5시간씩 6개 job 이 이어서 맡는다 (최대 30시간).
+# 멈추려면 Actions 탭에서 이 실행을 Cancel. 새로 시작하면 진행 중이던 집중 실행은 자동으로 취소된다.
+
+on:
+  workflow_dispatch:
+    inputs:
+      plan:
+        description: '간격(분):기간(분), 쉼표로 이어 붙임. 기본 30:360,60:1440 = 6시간 동안 30분마다, 이어서 24시간 동안 1시간마다 (합계 30시간 이내)'
+        required: false
+        default: '30:360,60:1440'
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: modbot-burst
+  cancel-in-progress: true
+
+jobs:
+  start:
+    name: 일정 확인
+    runs-on: ubuntu-latest
+    outputs:
+      epoch: ${{ steps.t.outputs.epoch }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: t
+        env:
+          PLAN: ${{ github.event.inputs.plan }}
+        run: |
+          epoch=$(date +%s)
+          python3 burst.py --start "$epoch" --window 0:1800 --limit 1800 --plan "$PLAN" --dry-run
+          echo "epoch=$epoch" >> "$GITHUB_OUTPUT"
+
+  w0:
+    name: '0~5시간'
+    needs: [start]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - name: 정해진 시각마다 악플 봇 실행 요청
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PLAN: ${{ github.event.inputs.plan }}
+        run: python3 burst.py --start "${{ needs.start.outputs.epoch }}" --window 0:300 --plan "$PLAN"
+
+  w1:
+    name: '5~10시간'
+    needs: [start, w0]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - name: 정해진 시각마다 악플 봇 실행 요청
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PLAN: ${{ github.event.inputs.plan }}
+        run: python3 burst.py --start "${{ needs.start.outputs.epoch }}" --window 300:600 --plan "$PLAN"
+
+  w2:
+    name: '10~15시간'
+    needs: [start, w1]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - name: 정해진 시각마다 악플 봇 실행 요청
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PLAN: ${{ github.event.inputs.plan }}
+        run: python3 burst.py --start "${{ needs.start.outputs.epoch }}" --window 600:900 --plan "$PLAN"
+
+  w3:
+    name: '15~20시간'
+    needs: [start, w2]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - name: 정해진 시각마다 악플 봇 실행 요청
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PLAN: ${{ github.event.inputs.plan }}
+        run: python3 burst.py --start "${{ needs.start.outputs.epoch }}" --window 900:1200 --plan "$PLAN"
+
+  w4:
+    name: '20~25시간'
+    needs: [start, w3]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - name: 정해진 시각마다 악플 봇 실행 요청
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PLAN: ${{ github.event.inputs.plan }}
+        run: python3 burst.py --start "${{ needs.start.outputs.epoch }}" --window 1200:1500 --plan "$PLAN"
+
+  w5:
+    name: '25~30시간'
+    needs: [start, w4]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - name: 정해진 시각마다 악플 봇 실행 요청
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PLAN: ${{ github.event.inputs.plan }}
+        run: python3 burst.py --start "${{ needs.start.outputs.epoch }}" --window 1500:1800 --plan "$PLAN"

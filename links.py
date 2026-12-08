@@ -82,8 +82,10 @@ def doc_title(url: str) -> str:
 def main():
     parser = argparse.ArgumentParser(description="운영자 댓글·영상 설명에서 링크 찾기 (읽기 전용)")
     parser.add_argument("--pattern", default=r"drive\.google|docs\.google", help="찾을 링크 정규식")
+    parser.add_argument("--show", default="", help="제목이 이 정규식에 맞는 영상은 운영자 댓글 전문과 설명 속 링크를 전부 출력")
     args = parser.parse_args()
     pat = re.compile(args.pattern, re.I)
+    show_re = re.compile(args.show) if args.show else None
 
     youtube = get_authenticated_service()
     channel_id = get_my_channel_id(youtube)
@@ -99,14 +101,28 @@ def main():
         for url in URL_RE.findall(desc):
             if pat.search(url):
                 hits.append((vid, "영상 설명", url, desc))
+        title = m.get("snippet", {}).get("title", "")
+        shown = bool(show_re and show_re.search(title))
+        if shown:
+            log.info(f"◆ {vid} | {m.get('status', {}).get('privacyStatus')} | 게시 {m.get('snippet', {}).get('publishedAt', '')[:10]} | {title}")
+            for url in URL_RE.findall(desc):
+                log.info(f"    설명 속 링크: {url}")
         try:
-            for c in operator_top_comments(youtube, vid, channel_id):
+            ops = operator_top_comments(youtube, vid, channel_id)
+            if shown:
+                log.info(f"    운영자 최상위 댓글 {len(ops)}개 (관련성 순 앞 {TOP_COMMENTS}개 중)")
+                for c in ops:
+                    for ln in [x for x in c["snippet"].get("textOriginal", "").splitlines() if x.strip()][:40]:
+                        log.info(f"      | {ln[:160]}")
+            for c in ops:
                 text = c["snippet"].get("textOriginal", "")
                 for url in URL_RE.findall(text):
                     if pat.search(url):
                         hits.append((vid, f"운영자 댓글 {c['id']}", url, text))
         except HttpError as e:
             failed.append((vid, str(e)[:120]))
+            if shown:
+                log.info(f"    댓글 못 읽음: {str(e)[:100]}")
         if n % 100 == 0:
             log.info(f"  {n}/{len(ids)}개 확인")
 

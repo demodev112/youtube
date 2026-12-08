@@ -7,6 +7,10 @@ on:
         description: '찾을 링크 정규식 (기본: 구글 드라이브·문서)'
         required: false
         default: 'drive\.google|docs\.google'
+      show:
+        description: '제목이 이 정규식에 맞는 영상은 운영자 댓글 전문과 설명 속 링크를 전부 출력 (선택)'
+        required: false
+        default: ''
 
 jobs:
   links:
@@ -31,4 +35,5 @@ jobs:
       - name: 찾기
         env:
           PATTERN: ${{ github.event.inputs.pattern }}
-        run: python links.py --pattern "$PATTERN"
+          SHOW: ${{ github.event.inputs.show }}
+        run: python links.py --pattern "$PATTERN" --show "$SHOW"

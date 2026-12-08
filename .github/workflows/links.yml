@@ -1,0 +1,34 @@
+name: 운영자 댓글·영상 설명에서 링크 찾기 (읽기 전용)
+
+on:
+  workflow_dispatch:
+    inputs:
+      pattern:
+        description: '찾을 링크 정규식 (기본: 구글 드라이브·문서)'
+        required: false
+        default: 'drive\.google|docs\.google'
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 코드 가져오기
+        uses: actions/checkout@v4
+
+      - name: Python 설정
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: 패키지 설치
+        run: pip install -r requirements.txt
+
+      - name: Google 인증 토큰 복원
+        run: |
+          echo '${{ secrets.GOOGLE_TOKEN_JSON }}' > token.json
+
+      - name: 찾기
+        env:
+          PATTERN: ${{ github.event.inputs.pattern }}
+        run: python links.py --pattern "$PATTERN"

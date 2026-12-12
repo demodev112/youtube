@@ -4,8 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       anchor:
-        description: '찾는 댓글과 같은 실행에서 처리된 다른 댓글 ID'
-        required: true
+        description: '찾는 댓글과 같은 실행에서 처리된 다른 댓글 ID (tail 과 둘 중 하나)'
+        required: false
+        default: ''
+      tail:
+        description: 'anchor 대신 처리 기록의 마지막 N개를 후보로 (가장 최근 실행에서 사라진 댓글)'
+        required: false
+        default: ''
       author:
         description: '복구할 댓글의 작성자 표시 이름 (예: @abc)'
         required: true
@@ -52,8 +57,22 @@ jobs:
           ANCHOR: ${{ github.event.inputs.anchor }}
           AUTHOR: ${{ github.event.inputs.author }}
           WINDOW: ${{ github.event.inputs.window }}
+          TAIL: ${{ github.event.inputs.tail }}
           DRY_RUN: ${{ github.event.inputs.dry_run }}
         run: |
           extra=""
           if [ "$DRY_RUN" = "true" ]; then extra="--dry-run"; fi
-          python recover.py --anchor "$ANCHOR" --author "$AUTHOR" --window "${WINDOW:-30}" $extra
+          if [ -n "$TAIL" ]; then
+            python recover.py --tail "$TAIL" --author "$AUTHOR" $extra
+          else
+            python recover.py --anchor "$ANCHOR" --author "$AUTHOR" --window "${WINDOW:-30}" $extra
+          fi
+
+      # 복구하면서 고친 차단 기록을 다음 봇 실행이 이어받게 저장
+      - name: 누적 데이터 저장
+        if: github.event.inputs.dry_run != 'true'
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: offender_data.json
+          key: modbot-data-${{ github.run_id }}

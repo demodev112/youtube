@@ -18,6 +18,10 @@ on:
         description: 'anchor 앞뒤로 살펴볼 처리 기록 개수'
         required: false
         default: '30'
+      fix_record_only:
+        description: 'true 면 댓글은 그대로 두고 author 의 봇 누적 차단 기록만 지움'
+        required: false
+        default: 'false'
       dry_run:
         description: 'true 면 후보만 찾고 바꾸지 않음'
         required: false
@@ -58,11 +62,14 @@ jobs:
           AUTHOR: ${{ github.event.inputs.author }}
           WINDOW: ${{ github.event.inputs.window }}
           TAIL: ${{ github.event.inputs.tail }}
+          FIX_RECORD_ONLY: ${{ github.event.inputs.fix_record_only }}
           DRY_RUN: ${{ github.event.inputs.dry_run }}
         run: |
           extra=""
           if [ "$DRY_RUN" = "true" ]; then extra="--dry-run"; fi
-          if [ -n "$TAIL" ]; then
+          if [ "$FIX_RECORD_ONLY" = "true" ]; then
+            python recover.py --fix-record-only --author "$AUTHOR"
+          elif [ -n "$TAIL" ]; then
             python recover.py --tail "$TAIL" --author "$AUTHOR" $extra
           else
             python recover.py --anchor "$ANCHOR" --author "$AUTHOR" --window "${WINDOW:-30}" $extra

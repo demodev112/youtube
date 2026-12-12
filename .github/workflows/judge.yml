@@ -14,6 +14,10 @@ on:
         description: '영상 제목 (맥락용, 선택)'
         required: false
         default: ''
+      video:
+        description: '영상 ID — 그 영상 전용 규칙이 있으면 함께 적용 (선택)'
+        required: false
+        default: ''
 
 jobs:
   judge:
@@ -37,4 +41,5 @@ jobs:
           TEXTS: ${{ github.event.inputs.texts }}
           EXPECT: ${{ github.event.inputs.expect }}
           TITLE: ${{ github.event.inputs.title }}
-        run: python judge.py --texts "$TEXTS" --expect "$EXPECT" --title "$TITLE"
+          VIDEO: ${{ github.event.inputs.video }}
+        run: python judge.py --texts "$TEXTS" --expect "$EXPECT" --title "$TITLE" --video "$VIDEO"

@@ -13,7 +13,8 @@ YouTube 는 건드리지 않는다 (숨김 · 차단 · 처리 기록 없음).
 
 import argparse
 
-from modbot import AI_MODEL, ai_judge_batch, ai_verify_blatant, classify_level, get_anthropic_client, log
+from modbot import (AI_MODEL, VIDEO_SPECIFIC_RULES, ai_judge_batch, ai_verify_blatant, classify_level,
+                    get_anthropic_client, log)
 
 
 def split(s: str) -> list[str]:
@@ -25,6 +26,7 @@ def main():
     parser.add_argument("--texts", required=True, help="판단할 댓글, || 로 구분")
     parser.add_argument("--expect", default="", help="기대 결과 OK/HIDE, || 로 구분 (선택)")
     parser.add_argument("--title", default="", help="영상 제목 (맥락용, 선택)")
+    parser.add_argument("--video", default="", help="영상 ID — 그 영상의 전용 규칙(VIDEO_SPECIFIC_RULES)이 있으면 함께 적용")
     args = parser.parse_args()
 
     texts = split(args.texts)
@@ -34,17 +36,22 @@ def main():
     if any(e not in ("OK", "HIDE") for e in expects):
         raise SystemExit("--expect 는 OK 또는 HIDE 만")
 
-    items = [{"id": i, "label": "[댓글]", "text": t, "video_title": args.title, "parent_text": "",
+    rule = VIDEO_SPECIFIC_RULES.get(args.video.strip(), {})
+    extra = rule.get("rules", "")
+    title = args.title or rule.get("title", "")
+    if args.video:
+        log.info(f"영상 {args.video}: 전용 규칙 {'적용' if extra else '없음'}")
+    items = [{"id": i, "label": "[댓글]", "text": t, "video_title": title, "parent_text": "",
               "parent_is_operator": False, "prev_replies": [], "owner_replies": []}
              for i, t in enumerate(texts, 1)]
     ai = get_anthropic_client()
     log.info(f"AI 모델: {AI_MODEL} · 댓글 {len(items)}개 판단 (YouTube 변경 없음)")
-    results = {r.get("id"): r for r in ai_judge_batch(ai, items)}
+    results = {r.get("id"): r for r in ai_judge_batch(ai, items, extra_rules=extra)}
     by_id = {it["id"]: it for it in items}
     candidates = [{**by_id[i], "first_reason": r.get("reason", "")} for i, r in results.items()
                   if i in by_id and r.get("action") == "HIDE" and r.get("severity") == "명백"
                   and r.get("target") in ("운영자", "영상", "제품")]
-    verdicts = ai_verify_blatant(ai, candidates) if candidates else {}
+    verdicts = ai_verify_blatant(ai, candidates, extra_rules=extra) if candidates else {}
 
     mismatched = 0
     for it in items:

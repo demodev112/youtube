@@ -20,6 +20,7 @@
 """
 
 import argparse
+import time
 
 from googleapiclient.errors import HttpError
 
@@ -28,17 +29,39 @@ from modbot import get_authenticated_service, get_my_channel_id, load_data, log,
 from unhide import list_threads
 
 
+def fix_record(data: dict, off: dict, note: str):
+    """봇 누적 기록에서 차단 표시를 지우고 횟수를 1 줄인다."""
+    before = {k: off.get(k) for k in ("count", "severe_count", "banned")}
+    off["count"] = max(0, off.get("count", 0) - 1)
+    off["severe_count"] = max(0, off.get("severe_count", 0) - 1)
+    off["banned"] = False
+    for k in ("banned_at", "ban_reason", "ban_comment"):
+        off.pop(k, None)
+    off["unbanned_note"] = note
+    save_data(data)
+    log.info(f"봇 누적 기록 수정 ({off.get('name')}): {before} → { {k: off.get(k) for k in ('count', 'severe_count', 'banned')} }")
+    log.info("⚠ YouTube 의 '채널에서 숨겨진 사용자' 해제는 API 로 할 수 없음 — 스튜디오에서 직접 해제해야 함")
+
+
 def main():
     parser = argparse.ArgumentParser(description="목록에서 사라진 댓글을 처리 기록으로 찾아 복구 (1회성)")
     parser.add_argument("--anchor", default="", help="같은 실행에서 처리된 다른 댓글 ID")
     parser.add_argument("--tail", type=int, default=0, help="anchor 대신 처리 기록의 마지막 N개를 후보로")
     parser.add_argument("--keep-record", action="store_true", help="복구해도 봇의 누적 차단 기록은 그대로 둠")
+    parser.add_argument("--fix-record-only", action="store_true",
+                        help="댓글은 건드리지 않고, --author 의 봇 누적 차단 기록만 지움")
     parser.add_argument("--author", required=True, help="복구할 댓글의 작성자 표시 이름 (예: @abc)")
     parser.add_argument("--window", type=int, default=30, help="anchor 앞뒤로 살펴볼 처리 기록 개수")
     parser.add_argument("--dry-run", action="store_true", help="후보만 찾고 바꾸지 않음")
     args = parser.parse_args()
 
     data = load_data()
+    if args.fix_record_only:
+        hits = [o for o in data.get("offenders", {}).values() if o.get("name") == args.author]
+        if len(hits) != 1:
+            raise SystemExit(f"봇 누적 기록에서 {args.author} 를 정확히 하나 찾지 못함 ({len(hits)}개)")
+        fix_record(data, hits[0], f"운영자 요청으로 {args.author} 차단 기록을 지움")
+        return
     processed = data.get("processed", [])
     if bool(args.anchor) == bool(args.tail):
         raise SystemExit("--anchor 와 --tail 중 하나만 줘야 함")
@@ -76,9 +99,14 @@ def main():
         except HttpError as e:
             log.warning(f"공개로 변경 실패 (삭제됐을 가능성): id={cid} | {e}")
             continue
-        now = fetch_by_ids(youtube, [cid]).get(cid)
+        now = None
+        for wait in (0, 10, 30, 60):  # 바꾼 직후에는 조회에 늦게 반영될 수 있음
+            time.sleep(wait)
+            now = fetch_by_ids(youtube, [cid]).get(cid)
+            if now:
+                break
         if not now:
-            log.warning(f"공개로 바꿨지만 조회되지 않음: id={cid}")
+            log.warning(f"공개로 바꿨지만 조회되지 않음: id={cid} — 작성자가 '채널에서 숨겨진 사용자'면 해제 전까지 안 보일 수 있음")
             continue
         sn = now["snippet"]
         author = sn.get("authorDisplayName", "")
@@ -94,16 +122,7 @@ def main():
         if args.keep_record or not off:
             log.info("봇 누적 기록은 바꾸지 않음" if off else "봇 누적 기록에 이 작성자가 없음")
             return
-        before = {k: off.get(k) for k in ("count", "severe_count", "banned")}
-        off["count"] = max(0, off.get("count", 0) - 1)
-        off["severe_count"] = max(0, off.get("severe_count", 0) - 1)
-        off["banned"] = False
-        for k in ("banned_at", "ban_reason", "ban_comment"):
-            off.pop(k, None)
-        off["unbanned_note"] = f"운영자 요청으로 복구한 댓글 {cid} 의 차단 기록을 지움"
-        save_data(data)
-        log.info(f"봇 누적 기록 수정: {before} → { {k: off.get(k) for k in ('count', 'severe_count', 'banned')} }")
-        log.info("⚠ YouTube 의 '채널에서 숨겨진 사용자' 해제는 API 로 할 수 없음 — 스튜디오에서 직접 해제해야 함")
+        fix_record(data, off, f"운영자 요청으로 복구한 댓글 {cid} 의 차단 기록을 지움")
         return
     log.warning(f"{args.author} 의 댓글을 복구하지 못했습니다")
 

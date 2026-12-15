@@ -44,10 +44,13 @@ def kst(epoch: float) -> str:
     return datetime.fromtimestamp(epoch, KST).strftime("%m-%d %H:%M KST")
 
 
-def dispatch(repo: str, workflow: str, ref: str, token: str) -> None:
+def dispatch(repo: str, workflow: str, ref: str, token: str, inputs: dict | None = None) -> bool:
+    body = {"ref": ref}
+    if inputs:
+        body["inputs"] = inputs
     req = urllib.request.Request(
         f"https://api.github.com/repos/{repo}/actions/workflows/{workflow}/dispatches",
-        data=json.dumps({"ref": ref}).encode(),
+        data=json.dumps(body).encode(),
         method="POST",
         headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
                  "Content-Type": "application/json"},
@@ -56,12 +59,13 @@ def dispatch(repo: str, workflow: str, ref: str, token: str) -> None:
         try:
             with urllib.request.urlopen(req, timeout=30) as resp:
                 print(f"    실행 요청 보냄 (HTTP {resp.status})", flush=True)
-                return
+                return True
         except (urllib.error.URLError, TimeoutError) as e:
             print(f"    실행 요청 실패 {i}/{DISPATCH_TRIES}: {e}", flush=True)
             if i < DISPATCH_TRIES:
                 time.sleep(20 * i)
     print("    ⚠ 이번 회차는 실행 요청을 보내지 못함 — 다음 회차로 넘어감", flush=True)
+    return False
 
 
 def main():

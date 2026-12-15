@@ -21,11 +21,8 @@ on:
         required: false
         default: 'false'
 
-  # ② 자동 실행 (매일 오전 9시, 오후 3시, 오후 9시 KST)
-  schedule:
-    - cron: '0 0 * * *'   # KST 09:00
-    - cron: '0 6 * * *'   # KST 15:00
-    - cron: '0 12 * * *'  # KST 21:00
+  # ② 자동 실행은 modbot-every.yml 이 3시간마다 실행 요청한다 (2026-12-16 운영자 요청으로 하루 3번 cron 은 지움.
+  #    GitHub cron 은 몇 시간씩 늦게 돌아서 정해진 간격을 지키지 못했음)
 
 # 한 번에 하나씩만 돈다 (집중 실행과 정기 실행이 겹치면 앞 실행이 끝난 뒤 실행 — 처리 기록 캐시가 꼬이지 않게)
 concurrency:

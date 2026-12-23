@@ -1,0 +1,85 @@
+name: 썸네일 바꾸기
+
+on:
+  workflow_dispatch:
+    inputs:
+      video:
+        description: '영상 ID 또는 URL'
+        required: true
+      image:
+        description: '새 썸네일 이미지 링크(구글 드라이브 공유 링크 가능) 또는 저장소 안 파일 경로. 되돌릴 때는 비워 둠'
+        required: false
+        default: ''
+      restore_from_run:
+        description: '되돌리기: 예전 "썸네일 바꾸기" 실행 번호(run ID)를 넣으면 그때 백업한 옛 썸네일로 되돌림'
+        required: false
+        default: ''
+      expect_title:
+        description: '영상 제목에 반드시 들어 있어야 하는 문구 (안전장치)'
+        required: false
+        default: ''
+      dry_run:
+        description: 'true 면 이미지 확인 · 백업까지만 하고 바꾸지 않음'
+        required: false
+        default: 'true'
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  thumb:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 코드 가져오기
+        uses: actions/checkout@v4
+
+      - name: Python 설정
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: 패키지 설치
+        run: pip install -r requirements.txt
+
+      - name: Google 인증 토큰 복원
+        run: |
+          echo '${{ secrets.GOOGLE_TOKEN_JSON }}' > token.json
+
+      - name: 되돌릴 백업 가져오기
+        if: github.event.inputs.restore_from_run != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: thumb-backup
+          path: restore
+          run-id: ${{ github.event.inputs.restore_from_run }}
+          github-token: ${{ github.token }}
+
+      - name: 썸네일 바꾸기
+        env:
+          VIDEO: ${{ github.event.inputs.video }}
+          IMAGE: ${{ github.event.inputs.image }}
+          RESTORE: ${{ github.event.inputs.restore_from_run }}
+          EXPECT_TITLE: ${{ github.event.inputs.expect_title }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: |
+          extra=""
+          if [ "$DRY_RUN" = "true" ]; then extra="--dry-run"; fi
+          img="$IMAGE"
+          if [ -n "$RESTORE" ]; then
+            img=$(ls restore/old_*.jpg | head -1)
+            echo "되돌리기: $img"
+          fi
+          if [ -z "$img" ]; then echo "image 또는 restore_from_run 중 하나는 넣어야 함"; exit 1; fi
+          python thumb.py --video "$VIDEO" --image "$img" --expect-title "$EXPECT_TITLE" $extra
+
+      # 바꾸기 전 썸네일(old_)과 새 썸네일(new_) — 되돌릴 때 restore_from_run 에 이 실행 번호를 넣는다
+      - name: 백업 저장
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: thumb-backup
+          path: thumbs_out/
+          retention-days: 90
+          if-no-files-found: ignore

@@ -3,7 +3,7 @@
 #   사용: MAIN_TOKEN_JSON='<메인 채널 Secret>' bash yt_auth.sh <main|extra>
 #   GITHUB_OUTPUT 에 ready=true/false 를 남긴다.
 # - main : 메인 채널 Secret(GOOGLE_TOKEN_JSON) 그대로
-# - extra: tokens 브랜치의 암호화된 엑스트라 로그인 정보를 메인 Secret 으로 풀어서 (extra-login.yml 로 로그인해 둬야 함)
+# - extra: tokens 브랜치의 암호화된 쇼츠 채널(급진적 과부하 쇼츠) 로그인 정보를 메인 Secret 으로 풀어서 (extra-login.yml 로 로그인해 둬야 함)
 set -e
 ch="${1:-main}"
 out="${GITHUB_OUTPUT:-/dev/null}"
@@ -19,7 +19,7 @@ case "$ch" in
       python channel_token.py decrypt --main-token main_token.json --in extra.enc --out token.json
       echo "ready=true" >> "$out"
     else
-      echo "::warning::엑스트라 채널 로그인 정보가 아직 없음 — extra-login.yml 로 먼저 로그인해야 함"
+      echo "::warning::쇼츠 채널(extra) 로그인 정보가 아직 없음 — extra-login.yml 로 먼저 로그인해야 함"
       echo "ready=false" >> "$out"
     fi
     rm -f main_token.json extra.enc

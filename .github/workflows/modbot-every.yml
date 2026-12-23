@@ -17,7 +17,7 @@ on:
         required: false
         default: ''
       channels:
-        description: '돌릴 채널, 쉼표로 구분 (main, extra). 엑스트라는 로그인 전이면 그 실행만 건너뜀'
+        description: '돌릴 채널, 쉼표로 구분 (main, extra). extra(쇼츠 채널)는 로그인 전이면 그 실행만 건너뜀'
         required: false
         default: 'main,extra'
   # 안전망: 이어 가기가 끊겼을 때만 다시 시작된다.

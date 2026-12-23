@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """
-다른 채널(예: 급진적 과부하 엑스트라)의 구글 로그인 정보를 아이패드 · 폰만으로 받아서 암호화해 저장한다.
+다른 채널(급진적 과부하 쇼츠 — 코드 안에서는 extra 라고 부름)의 구글 로그인 정보를 아이패드 · 폰만으로 받아서 암호화해 저장한다.
 extra-login.yml 에서 쓴다. 메인 채널 로그인(token.json)의 앱 정보(client_id · client_secret)를 그대로 쓴다.
 
 순서:
   1) start  — 로그인 링크를 출력한다 (client_id 는 공개돼도 되는 값)
-  2) 운영자가 링크를 열어 로그인 → 채널 선택에서 엑스트라 채널 → 허용
+  2) 운영자가 링크를 열어 로그인 → 채널 선택에서 쇼츠 채널 → 허용
      → 마지막에 "연결할 수 없음" 페이지가 뜨면 주소창 주소 전체를 복사
   3) finish — 그 주소를 받아 로그인 코드를 로그인 정보로 바꾸고, 어느 채널인지 확인한 뒤 암호화해 저장
   decrypt  — 봇이 실행할 때 암호화된 로그인 정보를 token 파일로 푼다
 
 암호화 열쇠는 메인 로그인 정보(GitHub Secret GOOGLE_TOKEN_JSON)의 client_secret · refresh_token 에서 만든다.
 그래서 암호문은 공개 저장소에 있어도 Secret 없이는 풀 수 없다.
-메인 채널 로그인을 새로 받으면(refresh_token 이 바뀌면) 열쇠가 바뀌므로 엑스트라 로그인도 다시 받아야 한다.
+메인 채널 로그인을 새로 받으면(refresh_token 이 바뀌면) 열쇠가 바뀌므로 쇼츠 채널 로그인도 다시 받아야 한다.
 """
 
 import argparse
@@ -108,6 +108,7 @@ def main():
     f.add_argument("--url", required=True, help="'연결할 수 없음' 페이지의 주소창 주소 전체")
     f.add_argument("--not-channel", default="", help="이 채널 ID 면 거부 (메인 채널을 잘못 고른 경우)")
     f.add_argument("--expect-title", default="", help="채널 이름에 이 문구가 없으면 거부")
+    f.add_argument("--only-channel", default="", help="이 채널 ID 가 아니면 거부 (이름은 바뀔 수 있어서 ID 로 확인)")
     f.add_argument("--out", required=True)
     d = sub.add_parser("decrypt")
     d.add_argument("--main-token", required=True)
@@ -138,7 +139,9 @@ def main():
     cid, title = channel_of(resp["access_token"])
     print(f"로그인한 채널: {title} ({cid})")
     if args.not_channel and cid == args.not_channel:
-        raise SystemExit("메인 채널로 로그인됨 — 채널 선택 화면에서 엑스트라 채널을 골라 start 부터 다시")
+        raise SystemExit("메인 채널로 로그인됨 — 채널 선택 화면에서 쇼츠 채널을 골라 처음부터 다시")
+    if args.only_channel and cid != args.only_channel:
+        raise SystemExit(f"정해 둔 채널({args.only_channel})이 아님 — 채널 선택 화면에서 맞는 채널을 골라 처음부터 다시")
     if args.expect_title and args.expect_title not in title:
         raise SystemExit(f"채널 이름에 '{args.expect_title}' 가 없음 — 다른 채널로 로그인된 것 같음. start 부터 다시")
     expiry = datetime.now(timezone.utc) + timedelta(seconds=int(resp.get("expires_in", 3600)))

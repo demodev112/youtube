@@ -7,7 +7,7 @@ on:
         description: '영상 ID 또는 URL'
         required: true
       channel:
-        description: 'main (급진적 과부하) 또는 extra (급진적 과부하 엑스트라 — extra-login.yml 로 로그인해 둬야 함)'
+        description: 'main (급진적 과부하) 또는 extra (급진적 과부하 쇼츠 — extra-login.yml 로 로그인해 둬야 함)'
         required: false
         default: 'main'
       image:

@@ -21,7 +21,7 @@ on:
         required: false
         default: 'false'
       channel:
-        description: 'main (급진적 과부하) 또는 extra (급진적 과부하 엑스트라 — extra-login.yml 로 로그인해 둬야 함)'
+        description: 'main (급진적 과부하) 또는 extra (급진적 과부하 쇼츠 — extra-login.yml 로 로그인해 둬야 함)'
         required: false
         default: 'main'
 
@@ -34,8 +34,8 @@ concurrency:
   group: ${{ github.event.inputs.channel == 'extra' && 'modbot-extra' || 'modbot' }}
   cancel-in-progress: false
 
-# 채널별 처리 기록 캐시 키 앞부분. 엑스트라는 "modbot-data-" 로 시작하지 않게 해서
-# 메인 채널의 restore-keys(modbot-data-)가 엑스트라 기록을 잘못 가져가지 않게 한다
+# 채널별 처리 기록 캐시 키 앞부분. extra(쇼츠 채널)는 "modbot-data-" 로 시작하지 않게 해서
+# 메인 채널의 restore-keys(modbot-data-)가 쇼츠 채널 기록을 잘못 가져가지 않게 한다
 env:
   CHANNEL: ${{ github.event.inputs.channel || 'main' }}
   DATA_KEY: ${{ github.event.inputs.channel == 'extra' && 'modbotx-data-' || 'modbot-data-' }}
@@ -67,13 +67,13 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # 엑스트라: tokens 브랜치의 암호화된 로그인 정보를 메인 로그인 정보로 풀어서 token.json 으로
+          # extra(쇼츠 채널): tokens 브랜치의 암호화된 로그인 정보를 메인 로그인 정보로 풀어서 token.json 으로
           echo '${{ secrets.GOOGLE_TOKEN_JSON }}' > main_token.json
           if git fetch -q --depth 1 origin tokens 2>/dev/null && git show FETCH_HEAD:extra.enc > extra.enc 2>/dev/null; then
             python channel_token.py decrypt --main-token main_token.json --in extra.enc --out token.json
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::엑스트라 채널 로그인 정보가 아직 없음 — extra-login.yml 로 로그인하면 다음 실행부터 돈다. 이번엔 건너뜀"
+            echo "::warning::쇼츠 채널(extra) 로그인 정보가 아직 없음 — extra-login.yml 로 로그인하면 다음 실행부터 돈다. 이번엔 건너뜀"
             echo "ready=false" >> "$GITHUB_OUTPUT"
           fi
           rm -f main_token.json

@@ -1,7 +1,7 @@
-name: 엑스트라 채널 로그인 (아이패드·폰으로)
+name: 쇼츠 채널 로그인 (아이패드·폰으로)
 
 # 1) step=start 로 실행 → 로그에 나온 링크를 Safari 로 열기
-# 2) 로그인 → 채널 선택에서 "급진적 과부하 엑스트라" → 허용 → "연결할 수 없음" 페이지가 뜨면 주소창 주소 전체 복사
+# 2) 로그인 → 채널 선택에서 "급진적 과부하 쇼츠"(UCJaOcrYVYoE5O2IIcwTsSVQ) → 허용 → "연결할 수 없음" 페이지가 뜨면 주소창 주소 전체 복사
 # 3) step=finish, url=복사한 주소 로 실행 → 로그인 정보를 암호화해서 tokens 브랜치에 저장 (봇이 이걸 풀어서 씀)
 # 로그인 코드는 몇 분 안에 한 번만 쓸 수 있고, 메인 채널 로그인 정보(Secret) 없이는 바꿔 쓸 수 없다.
 
@@ -50,7 +50,7 @@ jobs:
           URL: ${{ github.event.inputs.url }}
         run: |
           python channel_token.py finish --main-token main_token.json --url "$URL" \
-            --not-channel UC25Jrhs_3PFabl1jsgRMWSw --expect-title "엑스트라" --out extra.enc
+            --not-channel UC25Jrhs_3PFabl1jsgRMWSw --only-channel UCJaOcrYVYoE5O2IIcwTsSVQ --out extra.enc
 
       - name: 암호문을 tokens 브랜치에 저장
         if: github.event.inputs.step == 'finish'
@@ -63,10 +63,10 @@ jobs:
           git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           if git fetch -q --depth 1 origin tokens 2>/dev/null; then git checkout -q -b tokens FETCH_HEAD; else git checkout -q --orphan tokens; fi
           cp ../extra.enc extra.enc
-          printf '%s\n' "# 채널 로그인 정보 (암호화)" "" "extra.enc: 급진적 과부하 엑스트라 채널. extra-login.yml 이 만들고 modbot.yml 이 풀어서 쓴다." \
+          printf '%s\n' "# 채널 로그인 정보 (암호화)" "" "extra.enc: 급진적 과부하 쇼츠 채널 (UCJaOcrYVYoE5O2IIcwTsSVQ). extra-login.yml 이 만들고 modbot.yml 이 풀어서 쓴다." \
             "메인 채널 로그인 Secret 없이는 풀 수 없다. 이 브랜치에는 코드를 두지 않는다." > README.md
           git add extra.enc README.md
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -q -m "엑스트라 채널 로그인 정보(암호화) 갱신"
+            commit -q -m "쇼츠 채널 로그인 정보(암호화) 갱신"
           git push -q origin tokens
           echo "tokens 브랜치에 저장 완료"

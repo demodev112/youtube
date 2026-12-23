@@ -20,14 +20,25 @@ on:
         description: 'true 면 이미 처리한 댓글도 전부 다시 판단 (기준 바꾼 뒤 전체 재검토용)'
         required: false
         default: 'false'
+      channel:
+        description: 'main (급진적 과부하) 또는 extra (급진적 과부하 엑스트라 — extra-login.yml 로 로그인해 둬야 함)'
+        required: false
+        default: 'main'
 
   # ② 자동 실행은 modbot-every.yml 이 3시간마다 실행 요청한다 (2026-12-16 운영자 요청으로 하루 3번 cron 은 지움.
   #    GitHub cron 은 몇 시간씩 늦게 돌아서 정해진 간격을 지키지 못했음)
 
-# 한 번에 하나씩만 돈다 (집중 실행과 정기 실행이 겹치면 앞 실행이 끝난 뒤 실행 — 처리 기록 캐시가 꼬이지 않게)
+# 채널마다 한 번에 하나씩만 돈다 (겹치면 앞 실행이 끝난 뒤 실행 — 처리 기록 캐시가 꼬이지 않게)
+# 메인 채널 그룹 이름은 예전 그대로 "modbot"
 concurrency:
-  group: modbot
+  group: ${{ github.event.inputs.channel == 'extra' && 'modbot-extra' || 'modbot' }}
   cancel-in-progress: false
+
+# 채널별 처리 기록 캐시 키 앞부분. 엑스트라는 "modbot-data-" 로 시작하지 않게 해서
+# 메인 채널의 restore-keys(modbot-data-)가 엑스트라 기록을 잘못 가져가지 않게 한다
+env:
+  CHANNEL: ${{ github.event.inputs.channel || 'main' }}
+  DATA_KEY: ${{ github.event.inputs.channel == 'extra' && 'modbotx-data-' || 'modbot-data-' }}
 
 jobs:
   moderate:
@@ -47,19 +58,38 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Google 인증 토큰 복원
+        id: auth
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          echo '${{ secrets.GOOGLE_TOKEN_JSON }}' > token.json
+          if [ "$CHANNEL" != "extra" ]; then
+            echo '${{ secrets.GOOGLE_TOKEN_JSON }}' > token.json
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # 엑스트라: tokens 브랜치의 암호화된 로그인 정보를 메인 로그인 정보로 풀어서 token.json 으로
+          echo '${{ secrets.GOOGLE_TOKEN_JSON }}' > main_token.json
+          if git fetch -q --depth 1 origin tokens 2>/dev/null && git show FETCH_HEAD:extra.enc > extra.enc 2>/dev/null; then
+            python channel_token.py decrypt --main-token main_token.json --in extra.enc --out token.json
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::엑스트라 채널 로그인 정보가 아직 없음 — extra-login.yml 로 로그인하면 다음 실행부터 돈다. 이번엔 건너뜀"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+          rm -f main_token.json
 
       # 이전 실행의 offender_data.json 을 가져옴 (처리 완료 목록 + 악플러 누적 횟수 + 차단 여부)
       - name: 이전 실행 데이터 복원
+        if: steps.auth.outputs.ready == 'true'
         uses: actions/cache/restore@v4
         with:
           path: offender_data.json
-          key: modbot-data-${{ github.run_id }}
+          key: ${{ env.DATA_KEY }}${{ github.run_id }}
           restore-keys: |
-            modbot-data-
+            ${{ env.DATA_KEY }}
 
       - name: 악플 봇 실행
+        if: steps.auth.outputs.ready == 'true'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           MODBOT_MODEL: ${{ github.event.inputs.model }}
@@ -75,17 +105,18 @@ jobs:
 
       # 다음 실행이 이어받도록 저장 (봇이 실패해도 저장 시도)
       - name: 실행 데이터 저장
-        if: always()
+        if: always() && steps.auth.outputs.ready == 'true'
         uses: actions/cache/save@v4
         continue-on-error: true
         with:
           path: offender_data.json
-          key: modbot-data-${{ github.run_id }}
+          key: ${{ env.DATA_KEY }}${{ github.run_id }}
 
       - name: 결과 저장 (offender_data.json 업로드)
+        if: steps.auth.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: modbot-results-${{ github.run_number }}
+          name: modbot-results-${{ env.CHANNEL }}-${{ github.run_number }}
           path: |
             offender_data.json
             modbot.log

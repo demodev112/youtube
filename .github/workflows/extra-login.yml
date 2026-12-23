@@ -1,0 +1,72 @@
+name: 엑스트라 채널 로그인 (아이패드·폰으로)
+
+# 1) step=start 로 실행 → 로그에 나온 링크를 Safari 로 열기
+# 2) 로그인 → 채널 선택에서 "급진적 과부하 엑스트라" → 허용 → "연결할 수 없음" 페이지가 뜨면 주소창 주소 전체 복사
+# 3) step=finish, url=복사한 주소 로 실행 → 로그인 정보를 암호화해서 tokens 브랜치에 저장 (봇이 이걸 풀어서 씀)
+# 로그인 코드는 몇 분 안에 한 번만 쓸 수 있고, 메인 채널 로그인 정보(Secret) 없이는 바꿔 쓸 수 없다.
+
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: 'start (로그인 링크 받기) 또는 finish (주소 붙여 넣고 마무리)'
+        required: true
+        default: 'start'
+      url:
+        description: 'finish 때: "연결할 수 없음" 페이지의 주소창 주소 전체 (http://127.0.0.1:8080/?code=... )'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  login:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 코드 가져오기
+        uses: actions/checkout@v4
+
+      - name: Python 설정
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: 패키지 설치
+        run: pip install -r requirements.txt
+
+      - name: 메인 채널 로그인 정보 복원 (앱 정보 · 암호화 열쇠용)
+        run: |
+          echo '${{ secrets.GOOGLE_TOKEN_JSON }}' > main_token.json
+
+      - name: 로그인 링크
+        if: github.event.inputs.step == 'start'
+        run: python channel_token.py start --main-token main_token.json
+
+      - name: 로그인 마무리 (코드 → 로그인 정보, 채널 확인, 암호화)
+        if: github.event.inputs.step == 'finish'
+        env:
+          URL: ${{ github.event.inputs.url }}
+        run: |
+          python channel_token.py finish --main-token main_token.json --url "$URL" \
+            --not-channel UC25Jrhs_3PFabl1jsgRMWSw --expect-title "엑스트라" --out extra.enc
+
+      - name: 암호문을 tokens 브랜치에 저장
+        if: github.event.inputs.step == 'finish'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir tokens_wt && cd tokens_wt
+          git init -q
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git fetch -q --depth 1 origin tokens 2>/dev/null; then git checkout -q -b tokens FETCH_HEAD; else git checkout -q --orphan tokens; fi
+          cp ../extra.enc extra.enc
+          printf '%s\n' "# 채널 로그인 정보 (암호화)" "" "extra.enc: 급진적 과부하 엑스트라 채널. extra-login.yml 이 만들고 modbot.yml 이 풀어서 쓴다." \
+            "메인 채널 로그인 Secret 없이는 풀 수 없다. 이 브랜치에는 코드를 두지 않는다." > README.md
+          git add extra.enc README.md
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "엑스트라 채널 로그인 정보(암호화) 갱신"
+          git push -q origin tokens
+          echo "tokens 브랜치에 저장 완료"

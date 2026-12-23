@@ -26,6 +26,7 @@ def main():
     p.add_argument("--interval", type=int, default=180, help="간격(분)")
     p.add_argument("--next-at", default="", help="이번 회차 예정 시각 (epoch 초). 비우면 지금")
     p.add_argument("--workflow", default="modbot.yml")
+    p.add_argument("--channels", default="main", help="돌릴 채널, 쉼표로 구분 (main, extra)")
     p.add_argument("--self-workflow", default="modbot-every.yml")
     p.add_argument("--ref", default="main")
     args = p.parse_args()
@@ -43,15 +44,17 @@ def main():
         print(f"예정({kst(target)})보다 {int((now - target) / 60)}분 늦게 시작 → 지금 돌리고 다음 회차를 다시 잡음", flush=True)
         target = now
 
-    print(f"[{kst(time.time())}] 악플 봇 실행", flush=True)
-    dispatch(repo, args.workflow, args.ref, token)
+    channels = [c.strip() for c in args.channels.split(",") if c.strip()]
+    for ch in channels:
+        print(f"[{kst(time.time())}] 악플 봇 실행 ({ch})", flush=True)
+        dispatch(repo, args.workflow, args.ref, token, {"channel": ch})
 
     nxt = target + args.interval * 60
     if nxt < time.time() + 60:
         nxt = time.time() + args.interval * 60
     print(f"다음 회차: {kst(nxt)} ({args.interval}분 간격)", flush=True)
     ok = dispatch(repo, args.self_workflow, args.ref, token,
-                  {"interval_min": str(args.interval), "next_at": str(int(nxt))})
+                  {"interval_min": str(args.interval), "next_at": str(int(nxt)), "channels": ",".join(channels)})
     if not ok:
         raise SystemExit("다음 회차 실행 요청 실패 — 안전망 cron 이 다시 시작함")
 

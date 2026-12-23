@@ -6,6 +6,10 @@ on:
       video:
         description: '영상 ID 또는 URL'
         required: true
+      channel:
+        description: 'main (급진적 과부하) 또는 extra (급진적 과부하 엑스트라 — extra-login.yml 로 로그인해 둬야 함)'
+        required: false
+        default: 'main'
       image:
         description: '새 썸네일 이미지 링크(구글 드라이브 공유 링크 가능) 또는 저장소 안 파일 경로. 되돌릴 때는 비워 둠'
         required: false
@@ -44,8 +48,12 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Google 인증 토큰 복원
+        id: auth
+        env:
+          MAIN_TOKEN_JSON: ${{ secrets.GOOGLE_TOKEN_JSON }}
         run: |
-          echo '${{ secrets.GOOGLE_TOKEN_JSON }}' > token.json
+          bash yt_auth.sh "${{ github.event.inputs.channel || 'main' }}"
+          if grep -q "ready=false" "$GITHUB_OUTPUT"; then echo "이 채널 로그인 정보가 없어서 중단"; exit 1; fi
 
       - name: 되돌릴 백업 가져오기
         if: github.event.inputs.restore_from_run != ''

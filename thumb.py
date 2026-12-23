@@ -22,7 +22,7 @@ import urllib.request
 
 from googleapiclient.http import MediaFileUpload
 
-from modbot import get_authenticated_service, log, parse_video_id
+from modbot import get_authenticated_service, get_my_channel_id, log, parse_video_id
 
 MAX_BYTES = 2 * 1024 * 1024
 OUT_DIR = "thumbs_out"
@@ -116,11 +116,14 @@ def main():
         log.warning(f"16:9 가 아님 ({w}×{h}) — YouTube 가 위아래나 양옆을 검게 채울 수 있음")
 
     youtube = get_authenticated_service()
+    my_channel = get_my_channel_id(youtube)
     items = youtube.videos().list(part="snippet,status", id=video_id).execute().get("items", [])
     if not items:
         raise SystemExit(f"영상을 찾지 못함: {video_id}")
     sn, st = items[0]["snippet"], items[0]["status"]
-    log.info(f"대상 영상 {video_id} | {st.get('privacyStatus')} | {sn.get('title')}")
+    log.info(f"대상 영상 {video_id} | {st.get('privacyStatus')} | {sn.get('title')} | 채널 {sn.get('channelTitle', '')}")
+    if sn.get("channelId") and sn["channelId"] != my_channel:
+        raise SystemExit(f"이 영상은 로그인한 채널의 영상이 아님 ({sn.get('channelTitle', '')}) — channel 입력(main/extra)을 확인")
     if args.expect_title and args.expect_title not in sn.get("title", ""):
         raise SystemExit(f"영상 제목에 '{args.expect_title}' 가 없음 — 중단")
 
